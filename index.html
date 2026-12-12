@@ -161,14 +161,14 @@ li{margin:4px 0}
 (function(){
 'use strict';
 var KEY='symptomlog.v1';
-var COLORS=['#0f766e','#b45309','#7c3aed','#be123c','#1d4ed8','#15803d','#a21caf','#475569'];
+var COLORS=['#0f766e','#b45309','#7c3aed','#be123c','#1d4ed8','#15803d','#a21caf','#475569','#c2410c','#0369a1'];
 var DAY=864e5;
 var BANDS=[['Morning','06:00–12:00'],['Afternoon','12:00–18:00'],['Evening','18:00–24:00'],['Night','00:00–06:00']];
 var LOC='en-GB';
 
 function defaults(){
   return {v:1,
-    symptoms:['Tired','Nauseous','Faint','Dizzy','Headache','Pain'].map(function(n,i){return {id:'s'+(i+1),name:n,color:COLORS[i]};}),
+    symptoms:['Tired','Nauseous','Faint','Dizzy','Headache','Vomited','Low Mood','Overwhelmed','Hot','Cold'].map(function(n,i){return {id:'s'+(i+1),name:n,color:COLORS[i]};}),
     entries:[], profile:{name:''}, hideInstall:false};
 }
 function valid(o){return o&&Array.isArray(o.symptoms)&&Array.isArray(o.entries);}
