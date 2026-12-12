@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Symptom Log</title>
+<meta name="description" content="Tap a button when you feel a symptom. Review by week, month, quarter or year and share with your doctor.">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Symptoms">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+:root{
+  --bg:#f4f6f7; --card:#ffffff; --text:#14212b; --muted:#5b6b78; --line:#dde3e8;
+  --accent:#0f766e; --accent-soft:#d9efec; --danger:#b42318;
+  --tab-h:62px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0f1519; --card:#1a2329; --text:#eef3f6; --muted:#9fb0bc; --line:#2c3942; --accent:#2bb3a6; --accent-soft:#173a37; --danger:#ff7a6b; }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:var(--bg); color:var(--text); font-size:17px; line-height:1.4;
+  -webkit-text-size-adjust:100%; touch-action:manipulation;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+#app{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(var(--tab-h) + env(safe-area-inset-bottom) + 90px)}
+h1{font-size:26px;margin:4px 0 2px}
+h2{font-size:18px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 14px}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.hidden{display:none !important}
+
+/* Log screen */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.sym{
+  border:0;border-radius:18px;color:#fff;min-height:104px;padding:12px;text-align:left;
+  display:flex;flex-direction:column;justify-content:space-between;
+  box-shadow:0 2px 6px rgba(0,0,0,.18);transition:transform .08s;
+}
+.sym:active{transform:scale(.96)}
+.sym .n{font-size:22px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.sym .m{font-size:13.5px;opacity:.92}
+.sym.flash{animation:flash .5s}
+@keyframes flash{0%{filter:brightness(1.6)}100%{filter:none}}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .t{font-variant-numeric:tabular-nums;font-weight:600;min-width:52px}
+.row .grow{flex:1;min-width:0}
+.row .note{color:var(--muted);font-size:14.5px;overflow-wrap:anywhere}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;min-height:44px;font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme: dark){.btn.primary{color:#06211e}}
+.btn.danger{color:var(--danger)}
+.btn.block{display:block;width:100%;margin-top:10px}
+.btn.sm{padding:6px 10px;min-height:36px;font-size:15px}
+.linkbtn{background:none;border:0;color:var(--accent);font-weight:600;padding:8px 4px;min-height:40px}
+
+/* Tabs */
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);
+  display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:20}
+nav button{flex:1;max-width:213px;height:var(--tab-h);border:0;background:none;color:var(--muted);font-size:13px;font-weight:600;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+nav button svg{width:24px;height:24px}
+nav button.on{color:var(--accent)}
+
+/* Toast */
+#toast{position:fixed;left:12px;right:12px;bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) + 12px);
+  max-width:616px;margin:0 auto;background:#14212b;color:#fff;border-radius:14px;padding:10px 10px 10px 16px;
+  display:flex;align-items:center;gap:6px;box-shadow:0 6px 20px rgba(0,0,0,.35);z-index:30}
+#toast .msg{flex:1;font-weight:600}
+#toast button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:8px 12px;min-height:40px;font-weight:700}
+
+/* Review */
+.seg{display:flex;background:var(--line);border-radius:12px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;border-radius:10px;padding:9px 2px;font-weight:600;font-size:15px;color:var(--muted);min-height:40px}
+.seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.pnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.pnav .lbl{font-weight:700;text-align:center;flex:1}
+.pnav button{width:46px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:22px;line-height:1}
+.pnav button:disabled{opacity:.35}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px;-webkit-overflow-scrolling:touch}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 13px;font-size:15px;font-weight:600;min-height:38px;display:flex;align-items:center;gap:6px}
+.chip.on{background:var(--accent-soft);border-color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:26px;line-height:1.2}
+.stats span{font-size:13px;color:var(--muted)}
+.hbar{display:grid;grid-template-columns:minmax(72px,34%) 1fr 34px;gap:8px;align-items:center;padding:5px 0}
+.hbar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15.5px}
+.hbar .tr{height:16px;background:var(--line);border-radius:8px;overflow:hidden}
+.hbar .fl{height:100%;border-radius:8px;min-width:3px}
+.hbar .ct{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.bars{display:flex;align-items:flex-end;gap:2px;height:130px;padding-top:16px}
+.bars .col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;position:relative}
+.bars .bar{width:100%;background:var(--accent);border-radius:4px 4px 0 0;min-height:0}
+.bars .v{font-size:11px;font-weight:700;margin-bottom:1px}
+.blabels{display:flex;gap:2px;margin-top:4px}
+.blabels span{flex:1;min-width:0;text-align:center;font-size:11px;color:var(--muted);white-space:nowrap;overflow:visible}
+.daygrp{font-weight:700;margin:12px 0 2px;font-size:15px;color:var(--muted)}
+
+/* Settings */
+.srow{display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--line)}
+.srow:first-of-type{border-top:0}
+.srow input[type=text]{flex:1;min-width:0}
+.swatch{width:38px;height:38px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1px var(--line);flex:none}
+.icon{width:38px;height:40px;border:1px solid var(--line);background:var(--card);border-radius:10px;flex:none;font-size:16px;padding:0}
+.icon:disabled{opacity:.3}
+input[type=text],input[type=datetime-local],select,textarea{
+  width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px;min-height:44px;font-size:16px}
+label{display:block;font-weight:600;font-size:15px;margin:10px 0 4px}
+.ins{padding-left:20px;margin:4px 0 10px}
+.lead{font-weight:700;margin:8px 0 2px;font-size:15px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+ol{padding-left:22px;margin:6px 0}
+li{margin:4px 0}
+
+/* Sheet */
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+#sheet .panel{background:var(--card);width:100%;max-width:640px;border-radius:20px 20px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);max-height:92vh;overflow:auto}
+.actions{display:flex;gap:10px;margin-top:14px}
+.actions .btn{flex:1}
+
+#report{display:none}
+@media print{
+  body{background:#fff;color:#000;font-size:11pt}
+  #app,nav,#toast,#sheet{display:none !important}
+  #report{display:block;padding:0}
+  #report h1{font-size:18pt;margin:0 0 4pt}
+  #report h2{font-size:13pt;margin:14pt 0 6pt}
+  #report table{width:100%;border-collapse:collapse;font-size:10pt}
+  #report th,#report td{border:1px solid #999;padding:4pt 6pt;text-align:left;vertical-align:top}
+  #report th{background:#eee}
+  #report td.num,#report th.num{text-align:right}
+  #report .meta{color:#333;margin:0 0 2pt}
+  #report tr{page-break-inside:avoid}
+  #report .foot{margin-top:12pt;font-size:9pt;color:#444}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="hidden" role="status" aria-live="polite"></div>
+<div id="sheet" class="hidden"></div>
+<div id="report"></div>
+<nav>
+  <button data-tab="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Log</button>
+  <button data-tab="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Review</button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg>Settings</button>
+</nav>
+
+<script>
+(function(){
+'use strict';
+var KEY='symptomlog.v1';
+var COLORS=['#0f766e','#b45309','#7c3aed','#be123c','#1d4ed8','#15803d','#a21caf','#475569'];
+var DAY=864e5;
+var BANDS=[['Morning','06:00–12:00'],['Afternoon','12:00–18:00'],['Evening','18:00–24:00'],['Night','00:00–06:00']];
+var LOC='en-GB';
+
+function defaults(){
+  return {v:1,
+    symptoms:['Tired','Nauseous','Faint','Dizzy','Headache','Pain'].map(function(n,i){return {id:'s'+(i+1),name:n,color:COLORS[i]};}),
+    entries:[], profile:{name:''}, hideInstall:false};
+}
+function valid(o){return o&&Array.isArray(o.symptoms)&&Array.isArray(o.entries);}
+function load(){
+  try{var o=JSON.parse(localStorage.getItem(KEY)); if(valid(o)){o.profile=o.profile||{name:''};return o;}}catch(e){}
+  return defaults();
+}
+var S=load();
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(S));}
+  catch(e){alert('Could not save on this device. Storage may be full or blocked (for example in private browsing).');}
+}
+var UI={tab:'log',period:'week',offset:0,filter:'all',showAll:false};
+var toastTimer=null;
+
+function $(s,r){return (r||document).querySelector(s);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function p2(n){return String(n).padStart(2,'0');}
+function fTime(t){var d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes());}
+function fDate(t,o){return new Date(t).toLocaleDateString(LOC,o||{weekday:'short',day:'numeric',month:'short',year:'numeric'});}
+function dayStart(t){var d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();}
+function toInput(t){var d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes());}
+function sym(id){for(var i=0;i<S.symptoms.length;i++)if(S.symptoms[i].id===id)return S.symptoms[i];return {id:id,name:'(removed)',color:'#475569',archived:true};}
+function active(){return S.symptoms.filter(function(s){return !s.archived;});}
+function band(t){var h=new Date(t).getHours();return h<6?3:h<12?0:h<18?1:2;}
+function standalone(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}
+
+/* ---------- Log ---------- */
+function renderLog(){
+  var now=Date.now(), d0=dayStart(now);
+  var today=S.entries.filter(function(e){return e.t>=d0&&e.t<d0+DAY+36e5;}).sort(function(a,b){return b.t-a.t;});
+  var h='<h1>How are you feeling?</h1><p class="sub">'+esc(fDate(now,{weekday:'long',day:'numeric',month:'long'}))+'. Tap a button to record it now.</p>';
+  if(!standalone()&&!S.hideInstall){
+    h+='<div class="card small"><b>Tip:</b> add this to your home screen so it opens like an app. '+
+       '<button class="linkbtn" data-act="tab" data-tab="settings">Show me how</button>'+
+       '<button class="linkbtn" data-act="hideinstall">Dismiss</button></div>';
+  }
+  var a=active();
+  if(!a.length) h+='<div class="card">No symptom buttons yet. Add some in Settings.</div>';
+  h+='<div class="grid">';
+  a.forEach(function(s){
+    var mine=today.filter(function(e){return e.sid===s.id;});
+    var m=mine.length?('Today: '+mine.length+' · last '+fTime(mine[0].t)):'Not logged today';
+    h+='<button class="sym" data-act="log" data-id="'+esc(s.id)+'" style="background:'+esc(s.color)+'"><span class="n">'+esc(s.name)+'</span><span class="m">'+m+'</span></button>';
+  });
+  h+='</div>';
+  h+='<div class="card"><h2>Today</h2>';
+  if(!today.length) h+='<p class="muted" style="margin:0">Nothing logged yet today.</p>';
+  today.forEach(function(e){h+=entryRow(e);});
+  h+='<button class="btn block" data-act="new">Add one for an earlier time</button></div>';
+  $('#app').innerHTML=h;
+}
+function entryRow(e){
+  var s=sym(e.sid);
+  return '<div class="row"><span class="t">'+fTime(e.t)+'</span><span class="dot" style="background:'+esc(s.color)+'"></span>'+
+    '<div class="grow"><div>'+esc(s.name)+'</div>'+(e.note?'<div class="note">'+esc(e.note)+'</div>':'')+'</div>'+
+    '<button class="btn sm" data-act="edit" data-id="'+esc(e.id)+'">Edit</button></div>';
+}
+function logSymptom(id){
+  var e={id:uid(),sid:id,t:Date.now(),note:''};
+  S.entries.push(e); save();
+  if(navigator.vibrate){try{navigator.vibrate(25);}catch(x){}}
+  render();
+  var b=$('.sym[data-id="'+id+'"]'); if(b)b.classList.add('flash');
+  showToast(esc(sym(id).name)+' logged at '+fTime(e.t),
+    '<button data-act="edit" data-id="'+e.id+'">Add note</button><button data-act="undo" data-id="'+e.id+'">Undo</button>');
+}
+function showToast(msg,btns,ms){
+  var t=$('#toast'); t.innerHTML='<span class="msg">'+msg+'</span>'+(btns||''); t.classList.remove('hidden');
+  clearTimeout(toastTimer); toastTimer=setTimeout(hideToast,ms||7000);
+}
+function hideToast(){$('#toast').classList.add('hidden');}
+
+/* ---------- Entry editor ---------- */
+function openEditor(id){
+  var e=null,i;
+  for(i=0;i<S.entries.length;i++)if(S.entries[i].id===id)e=S.entries[i];
+  var isNew=!e;
+  var list=S.symptoms.filter(function(s){return !s.archived||(e&&e.sid===s.id);});
+  if(isNew&&!list.length){alert('Add a symptom button in Settings first.');return;}
+  if(isNew)e={id:'',sid:list[0].id,t:Date.now(),note:''};
+  var h='<div class="panel"><h2>'+(isNew?'Add an entry':'Edit entry')+'</h2>'+
+    '<label for="e-sid">Symptom</label><select id="e-sid">'+list.map(function(s){return '<option value="'+esc(s.id)+'"'+(s.id===e.sid?' selected':'')+'>'+esc(s.name)+'</option>';}).join('')+'</select>'+
+    '<label for="e-t">Date and time</label><input id="e-t" type="datetime-local" value="'+toInput(e.t)+'">'+
+    '<label for="e-note">Note (optional)</label><textarea id="e-note" rows="3" placeholder="e.g. after lunch, lasted 10 minutes">'+esc(e.note)+'</textarea>'+
+    '<div class="actions"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="saveentry" data-id="'+esc(e.id)+'">Save</button></div>'+
+    (isNew?'':'<button class="btn block danger" data-act="delentry" data-id="'+esc(e.id)+'">Delete this entry</button>')+'</div>';
+  openSheet(h); hideToast();
+}
+function saveEntry(id){
+  var t=new Date($('#e-t').value).getTime();
+  if(isNaN(t)){alert('Please choose a date and time.');return;}
+  if(t>Date.now()+6e4){alert('That time is in the future. Please choose now or earlier.');return;}
+  var sid=$('#e-sid').value, note=$('#e-note').value.trim().slice(0,500), e=null;
+  S.entries.forEach(function(x){if(x.id===id)e=x;});
+  if(e){ if(toInput(e.t)!==$('#e-t').value)e.t=t; e.sid=sid; e.note=note; }
+  else S.entries.push({id:uid(),sid:sid,t:t,note:note});
+  save(); closeSheet(); render();
+}
+function removeEntry(id){S.entries=S.entries.filter(function(e){return e.id!==id;}); save();}
+function openSheet(h){var s=$('#sheet'); s.innerHTML=h; s.classList.remove('hidden');}
+function closeSheet(){var s=$('#sheet'); s.classList.add('hidden'); s.innerHTML='';}
+
+/* ---------- Review ---------- */
+function range(off){
+  var n=new Date(), y=n.getFullYear(), m=n.getMonth(), o=(off==null?UI.offset:off), s, e, label;
+  var sh={day:'numeric',month:'short'};
+  if(UI.period==='week'){
+    var dow=(n.getDay()+6)%7;
+    s=new Date(y,m,n.getDate()-dow+7*o); e=new Date(s.getFullYear(),s.getMonth(),s.getDate()+7);
+    label=fDate(s,sh)+' – '+fDate(new Date(e.getFullYear(),e.getMonth(),e.getDate()-1),{day:'numeric',month:'short',year:'numeric'});
+  }else if(UI.period==='month'){
+    s=new Date(y,m+o,1); e=new Date(y,m+o+1,1); label=fDate(s,{month:'long',year:'numeric'});
+  }else if(UI.period==='quarter'){
+    s=new Date(y,Math.floor(m/3)*3+3*o,1); e=new Date(s.getFullYear(),s.getMonth()+3,1);
+    label=fDate(s,{month:'short'})+' – '+fDate(new Date(e.getFullYear(),e.getMonth(),0),{month:'short',year:'numeric'});
+  }else{
+    s=new Date(y+o,0,1); e=new Date(y+o+1,0,1); label=String(y+o);
+  }
+  return {s:s.getTime(),e:e.getTime(),label:label,sd:s,ed:e};
+}
+function periodEntries(r){
+  return S.entries.filter(function(x){return x.t>=r.s&&x.t<r.e&&(UI.filter==='all'||x.sid===UI.filter);}).sort(function(a,b){return a.t-b.t;});
+}
+function dayIdx(t,r){return Math.round((dayStart(t)-r.s)/DAY);}
+function buckets(r,list){
+  var vals=[],labels=[],i,nDays=Math.round((r.e-r.s)/DAY);
+  if(UI.period==='year'){
+    for(i=0;i<12;i++){vals.push(0);labels.push(new Date(2024,i,1).toLocaleDateString(LOC,{month:'short'}).slice(0,1));}
+    list.forEach(function(x){vals[new Date(x.t).getMonth()]++;});
+  }else if(UI.period==='quarter'){
+    var nb=Math.ceil(nDays/7);
+    for(i=0;i<nb;i++){vals.push(0);var d=new Date(r.sd.getFullYear(),r.sd.getMonth(),r.sd.getDate()+i*7);labels.push(i%2===0?d.getDate()+'/'+(d.getMonth()+1):'');}
+    list.forEach(function(x){var k=Math.floor(dayIdx(x.t,r)/7);if(vals[k]!=null)vals[k]++;});
+  }else{
+    for(i=0;i<nDays;i++){
+      vals.push(0);var dd=new Date(r.sd.getFullYear(),r.sd.getMonth(),r.sd.getDate()+i);
+      labels.push(UI.period==='week'?dd.toLocaleDateString(LOC,{weekday:'short'}):((i===0||(i+1)%5===0)?String(i+1):''));
+    }
+    list.forEach(function(x){var k=dayIdx(x.t,r);if(vals[k]!=null)vals[k]++;});
+  }
+  return {vals:vals,labels:labels};
+}
+function bars(vals,labels){
+  var max=Math.max.apply(null,vals.concat([1])), showV=vals.length<=14;
+  var h='<div class="bars">';
+  vals.forEach(function(v){h+='<div class="col">'+(showV&&v?'<span class="v">'+v+'</span>':'')+'<div class="bar" style="height:'+(v/max*100).toFixed(1)+'%"></div></div>';});
+  h+='</div><div class="blabels">'+labels.map(function(l){return '<span>'+esc(l)+'</span>';}).join('')+'</div>';
+  return h;
+}
+function counts(list){
+  var c={}; list.forEach(function(x){c[x.sid]=(c[x.sid]||0)+1;});
+  return Object.keys(c).map(function(id){return {s:sym(id),n:c[id]};}).sort(function(a,b){return b.n-a.n;});
+}
+function renderReview(){
+  var r=range(), list=periodEntries(r), i;
+  var h='<h1>Review</h1><p class="sub">See patterns and share them with your doctor.</p>';
+  h+='<div class="seg">'+['week','month','quarter','year'].map(function(p){return '<button data-act="period" data-p="'+p+'" class="'+(UI.period===p?'on':'')+'">'+p.charAt(0).toUpperCase()+p.slice(1)+'</button>';}).join('')+'</div>';
+  h+='<div class="pnav"><button data-act="prev" aria-label="Previous">‹</button><div class="lbl">'+esc(r.label)+'</div><button data-act="next" aria-label="Next"'+(UI.offset>=0?' disabled':'')+'>›</button></div>';
+  var used={}; S.entries.forEach(function(x){used[x.sid]=1;});
+  var chipSyms=S.symptoms.filter(function(s){return !s.archived||used[s.id];});
+  h+='<div class="chips"><button class="chip'+(UI.filter==='all'?' on':'')+'" data-act="filter" data-id="all">All symptoms</button>'+
+    chipSyms.map(function(s){return '<button class="chip'+(UI.filter===s.id?' on':'')+'" data-act="filter" data-id="'+esc(s.id)+'"><span class="dot" style="background:'+esc(s.color)+'"></span>'+esc(s.name)+'</button>';}).join('')+'</div>';
+
+  if(!list.length){
+    h+='<div class="card"><p class="muted" style="margin:0">Nothing was logged in this period'+(UI.filter==='all'?'':' for this symptom')+'.</p></div>';
+    $('#app').innerHTML=h; return;
+  }
+  var days={}; list.forEach(function(x){days[dayStart(x.t)]=1;});
+  var bandN=[0,0,0,0]; list.forEach(function(x){bandN[band(x.t)]++;});
+  var top=0; for(i=1;i<4;i++)if(bandN[i]>bandN[top])top=i;
+  h+='<div class="card"><div class="stats"><div><b>'+list.length+'</b><span>times logged</span></div><div><b>'+Object.keys(days).length+'</b><span>days affected</span></div><div><b>'+BANDS[top][0]+'</b><span>most common time</span></div></div></div>';
+
+  var ins=insights(r,list);
+  h+='<div class="card"><h2>Insights</h2><p class="lead">What stands out</p>'+ul(ins.P)+'<p class="lead">Suggestions</p>'+ul(ins.A)+
+     '<p class="small muted" style="margin:10px 0 0">These are observations worked out on your phone from your own entries. They are not a diagnosis and do not replace advice from your doctor.</p></div>';
+  var cs=counts(list), max=cs[0].n;
+  h+='<div class="card"><h2>By symptom</h2>'+cs.map(function(c){
+    return '<div class="hbar"><span class="nm">'+esc(c.s.name)+'</span><div class="tr"><div class="fl" style="width:'+(c.n/max*100).toFixed(1)+'%;background:'+esc(c.s.color)+'"></div></div><span class="ct">'+c.n+'</span></div>';}).join('')+'</div>';
+
+  var b=buckets(r,list);
+  var unit={week:'each day',month:'each day',quarter:'each week (week starting)',year:'each month'}[UI.period];
+  h+='<div class="card"><h2>Over time</h2><p class="muted small" style="margin:-6px 0 0">Times logged '+unit+'</p>'+bars(b.vals,b.labels)+'</div>';
+
+  var hv=[],hl=[]; for(i=0;i<24;i++){hv.push(0);hl.push(i%6===0?p2(i)+':00':'');}
+  list.forEach(function(x){hv[new Date(x.t).getHours()]++;});
+  h+='<div class="card"><h2>Time of day</h2><p class="muted small" style="margin:-6px 0 0">Times logged in each hour, midnight to midnight</p>'+bars(hv,hl)+
+     '<p class="small muted" style="margin:10px 0 0">'+BANDS.map(function(x,k){return x[0]+' '+bandN[k];}).join(' · ')+'</p></div>';
+
+  if(UI.period!=='week'){
+    var wv=[0,0,0,0,0,0,0]; list.forEach(function(x){wv[(new Date(x.t).getDay()+6)%7]++;});
+    h+='<div class="card"><h2>Day of the week</h2>'+bars(wv,['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])+'</div>';
+  }
+
+  h+='<div class="card"><h2>Share with your doctor</h2>'+
+     '<button class="btn primary block" data-act="print">Print or save as PDF</button>'+
+     '<button class="btn block" data-act="sharetext">Send a short summary</button>'+
+     '<button class="btn block" data-act="csv">Export spreadsheet (CSV)</button>'+
+     '<p class="small muted" style="margin:10px 0 0">Covers '+esc(r.label)+(UI.filter==='all'?'':', '+esc(sym(UI.filter).name)+' only')+'. Nothing is sent anywhere unless you choose to share it.</p></div>';
+
+  var rev=list.slice().reverse(), lim=UI.showAll?rev.length:Math.min(rev.length,30), last=null;
+  h+='<div class="card"><h2>All entries ('+list.length+')</h2>';
+  for(i=0;i<lim;i++){
+    var d=dayStart(rev[i].t);
+    if(d!==last){h+='<div class="daygrp">'+esc(fDate(d))+'</div>';last=d;}
+    h+=entryRow(rev[i]);
+  }
+  if(lim<rev.length)h+='<button class="btn block" data-act="showall">Show all '+rev.length+'</button>';
+  h+='</div>';
+  $('#app').innerHTML=h;
+}
+
+/* ---------- Insights ---------- */
+var BANDTXT=['in the morning','in the afternoon','in the evening','at night'];
+var DOWTXT=['Mondays','Tuesdays','Wednesdays','Thursdays','Fridays','Saturdays','Sundays'];
+var STOP={'with':1,'after':1,'before':1,'when':1,'felt':1,'feel':1,'feeling':1,'very':1,'that':1,'this':1,'then':1,'have':1,'been':1,'from':1,'about':1,'just':1,'some':1,'were':1,'again':1,'still':1,'while':1,'really':1,'quite':1,'more':1,'than':1,'into':1,'mins':1,'minutes':1,'lasted':1,'hours':1,'hour':1,'today':1,'little':1,'much':1,'having':1,'went':1,'didn':1,'couldn':1};
+function insights(r,list){
+  var P=[],A=[],now=Date.now(),cs=counts(list),word=UI.period,i,flags={};
+  var n=list.length;
+  /* trend against the previous period (same point in the period if this one is still running) */
+  var pr=range(UI.offset-1), live=UI.offset===0, cut=live?pr.s+(now-r.s):pr.e;
+  var prev=S.entries.filter(function(x){return x.t>=pr.s&&x.t<cut&&(UI.filter==='all'||x.sid===UI.filter);}).length;
+  if(S.entries.some(function(x){return x.t<r.s;})){
+    var vs=live?' by the same point in the previous '+word:' in the previous '+word;
+    if(n>=prev*1.5&&n-prev>=2){P.push((live?'More frequent so far this '+word+': ':'More frequent than before: ')+n+' entries, up from '+prev+vs+'.');flags.up=1;}
+    else if(prev>=n*1.5&&prev-n>=2){P.push((live?'Less frequent so far this '+word+': ':'Less frequent than before: ')+n+' entries, down from '+prev+vs+'.');flags.down=1;}
+    else if(prev>0)P.push('About the same as the previous '+word+': '+n+' entries against '+prev+vs+'.');
+  }
+  /* how often */
+  var endT=Math.min(r.e,now), elapsed=Math.max(1,Math.round((dayStart(endT-1)-r.s)/DAY)+1);
+  var dayN={}; list.forEach(function(x){var d=dayStart(x.t);dayN[d]=(dayN[d]||0)+1;});
+  var dkeys=Object.keys(dayN).map(Number).sort(function(a,b){return a-b;});
+  if(elapsed>=7&&n>=3){
+    P.push('Symptoms were logged on '+dkeys.length+' of '+elapsed+' days ('+Math.round(dkeys.length/elapsed*100)+'%), an average of '+(n/elapsed*7).toFixed(1)+' entries a week.');
+    if(dkeys.length/elapsed>=0.5)flags.frequent=1;
+  }
+  /* time of day and day of week, per symptom */
+  cs.forEach(function(c){
+    if(c.n<4)return;
+    var mine=list.filter(function(x){return x.sid===c.s.id;}), bn=[0,0,0,0], wd=[0,0,0,0,0,0,0], k, top=0, tw=0;
+    mine.forEach(function(x){bn[band(x.t)]++;wd[(new Date(x.t).getDay()+6)%7]++;});
+    for(k=1;k<4;k++)if(bn[k]>bn[top])top=k;
+    if(bn[top]/c.n>=0.5){P.push(c.s.name+' happens mostly '+BANDTXT[top]+' ('+bn[top]+' of '+c.n+' times, '+BANDS[top][1]+').');flags.time=1;}
+    if(UI.period!=='week'&&c.n>=6){
+      for(k=1;k<7;k++)if(wd[k]>wd[tw])tw=k;
+      if(wd[tw]>=3&&wd[tw]/c.n>=0.35){P.push(c.s.name+' is most common on '+DOWTXT[tw]+' ('+wd[tw]+' of '+c.n+' times).');flags.dow=1;}
+    }
+  });
+  /* symptoms that come on together (within 2 hours) */
+  var pairs={};
+  for(i=0;i<list.length;i++){
+    var seen={};
+    for(var j=i+1;j<list.length&&list[j].t-list[i].t<=72e5;j++){
+      if(list[j].sid===list[i].sid)continue;
+      var key=[list[i].sid,list[j].sid].sort().join('|');
+      if(!seen[key]){seen[key]=1;pairs[key]=(pairs[key]||0)+1;}
+    }
+  }
+  Object.keys(pairs).sort(function(a,b){return pairs[b]-pairs[a];}).slice(0,2).forEach(function(k){
+    if(pairs[k]<3)return;
+    var ids=k.split('|');
+    P.push(sym(ids[0]).name+' and '+sym(ids[1]).name+' often come together: logged within two hours of each other '+pairs[k]+' times.');flags.pair=1;
+  });
+  /* worst day, runs of days, clear spells */
+  if(dkeys.length){
+    var worst=dkeys[0]; dkeys.forEach(function(d){if(dayN[d]>dayN[worst])worst=d;});
+    if(dayN[worst]>=3&&dayN[worst]>=2*(n/dkeys.length))P.push('The worst day was '+fDate(worst,{weekday:'long',day:'numeric',month:'long'})+' with '+dayN[worst]+' entries.');
+    var run=1,best=1,bestEnd=dkeys[0];
+    for(i=1;i<dkeys.length;i++){
+      if(Math.round((dkeys[i]-dkeys[i-1])/DAY)===1){run++;if(run>best){best=run;bestEnd=dkeys[i];}}else run=1;
+    }
+    if(best>=3){P.push('Symptoms on '+best+' days in a row, ending '+fDate(bestEnd,{day:'numeric',month:'short'})+'.');flags.run=1;}
+    if(UI.period!=='week'){
+      var first=S.entries.reduce(function(m,x){return Math.min(m,x.t);},now);
+      var edges=[Math.max(r.s,dayStart(first))-DAY].concat(dkeys,[dayStart(endT-1)+DAY]), gap=0;
+      for(i=1;i<edges.length;i++)gap=Math.max(gap,Math.round((edges[i]-edges[i-1])/DAY)-1);
+      if(gap>=7)P.push('The longest spell with nothing logged was '+gap+' days.');
+    }
+  }
+  /* words that recur in notes */
+  var words={}, noted=0;
+  list.forEach(function(x){
+    if(!x.note)return; noted++;
+    var u={}; (x.note.toLowerCase().match(/[a-z']{4,}/g)||[]).forEach(function(w){if(!STOP[w])u[w]=1;});
+    Object.keys(u).forEach(function(w){words[w]=(words[w]||0)+1;});
+  });
+  var topW=Object.keys(words).filter(function(w){return words[w]>=3;}).sort(function(a,b){return words[b]-words[a];}).slice(0,3);
+  if(topW.length){P.push('Words that keep appearing in your notes: '+topW.map(function(w){return '"'+w+'" ('+words[w]+')';}).join(', ')+'. These may point to a trigger.');}
+  if(!P.length)P.push(n<4?'Only '+n+(n===1?' entry':' entries')+' in this period, which is too few to show a pattern yet.':'No strong pattern in timing or frequency stands out in this period.');
+
+  /* suggestions */
+  var names=cs.map(function(c){return c.s.name;}).join(' ');
+  if(/chest|breath/i.test(names))A.push('Chest pain or difficulty breathing can be urgent. Call 999 if it is severe or sudden. Otherwise speak to your GP or NHS 111 promptly.');
+  if(/faint|black ?out|collaps|pass(ed|ing)? out/i.test(names))A.push('Fainting or blackouts should always be checked. If you have not already discussed them with a doctor, contact your GP or NHS 111.');
+  if(flags.up)A.push('Your symptoms are becoming more frequent. If you have not spoken to your doctor recently, consider booking an appointment and taking this report with you.');
+  if(flags.frequent||flags.run)A.push('Symptoms this regular are worth raising with your GP rather than waiting for them to pass.');
+  if(flags.time)A.push('Where a symptom clusters at one time of day, look at what usually comes before it, such as meals, fluids, medication, activity or sleep, and add a note when you log it.');
+  if(flags.dow)A.push('Think about what is different on the days a symptom is most common, for example work, routine, sleep or activity the day before.');
+  if(flags.pair)A.push('Tell your doctor which symptoms come on together. That detail can help narrow down the cause.');
+  if(flags.down)A.push('Things look to be easing. If you changed something recently, such as medication, diet or routine, note it down so your doctor knows what may have helped.');
+  if(n>=4&&noted/n<0.3)A.push('Add a short note when you log, such as what you were doing, eating or drinking. Notes make triggers much easier to spot.');
+  if(n<4)A.push('Keep logging each time it happens. Patterns become clearer after a couple of weeks of entries.');
+  if(!A.length)A.push('Keep logging as you have been, and take the report to your next appointment.');
+  return {P:P,A:A};
+}
+function ul(a){return '<ul class="ins">'+a.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>';}
+
+/* ---------- Sharing ---------- */
+function summaryText(){
+  var r=range(), list=periodEntries(r), cs=counts(list), bandN=[0,0,0,0];
+  list.forEach(function(x){bandN[band(x.t)]++;});
+  var days={}; list.forEach(function(x){days[dayStart(x.t)]=1;});
+  var L=['Symptom summary'+(S.profile.name?' for '+S.profile.name:''),'Period: '+r.label,
+    'Total: '+list.length+' logged on '+Object.keys(days).length+' day(s)',''];
+  cs.forEach(function(c){L.push(c.s.name+': '+c.n);});
+  L.push('','Time of day: '+BANDS.map(function(b,k){return b[0]+' '+bandN[k];}).join(', '));
+  if(list.length){L.push('','Patterns noticed:');insights(r,list).P.forEach(function(x){L.push('- '+x);});}
+  return L.join('\n');
+}
+function shareText(){
+  var txt=summaryText();
+  if(navigator.share){navigator.share({title:'Symptom summary',text:txt}).catch(function(){});}
+  else if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){showToast('Summary copied. Paste it into an email or message.');},function(){openSheet('<div class="panel"><h2>Summary</h2><textarea rows="12" readonly>'+esc(txt)+'</textarea><button class="btn block" data-act="close">Close</button></div>');});}
+  else openSheet('<div class="panel"><h2>Summary</h2><textarea rows="12" readonly>'+esc(txt)+'</textarea><button class="btn block" data-act="close">Close</button></div>');
+}
+function csvCell(v){v=String(v==null?'':v); if(/^[=+\-@\t\r]/.test(v))v="'"+v; return '"'+v.replace(/"/g,'""')+'"';}
+function fileStamp(r){var d=new Date(r.s);return UI.period+'-'+d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());}
+function exportCsv(){
+  var r=range(), list=periodEntries(r);
+  var rows=['Date,Time,Symptom,Note'];
+  list.forEach(function(x){var d=new Date(x.t);rows.push([csvCell(d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())),csvCell(fTime(x.t)),csvCell(sym(x.sid).name),csvCell(x.note)].join(','));});
+  deliver('symptoms-'+fileStamp(r)+'.csv','﻿'+rows.join('\r\n'),'text/csv');
+}
+function deliver(name,text,type){
+  var blob=new Blob([text],{type:type});
+  try{
+    var f=new File([blob],name,{type:type});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:name}).catch(function(){});return;}
+  }catch(e){}
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);
+  showToast('Saved '+esc(name)+' to your downloads.');
+}
+function printReport(){
+  var r=range(), list=periodEntries(r), cs=counts(list);
+  var days={}; list.forEach(function(x){days[dayStart(x.t)]=1;});
+  var h='<h1>Symptom report</h1>'+
+    (S.profile.name?'<p class="meta"><b>Name:</b> '+esc(S.profile.name)+'</p>':'')+
+    '<p class="meta"><b>Period:</b> '+esc(r.label)+' ('+esc(fDate(r.s))+' to '+esc(fDate(r.e-DAY/2))+')</p>'+
+    (UI.filter==='all'?'':'<p class="meta"><b>Showing:</b> '+esc(sym(UI.filter).name)+' only</p>')+
+    '<p class="meta"><b>Total:</b> '+list.length+' entries on '+Object.keys(days).length+' day(s)</p>'+
+    '<p class="meta"><b>Report created:</b> '+esc(fDate(Date.now()))+' '+fTime(Date.now())+'</p>';
+  h+='<h2>Summary</h2><table><thead><tr><th>Symptom</th><th class="num">Total</th>'+BANDS.map(function(b){return '<th class="num">'+b[0]+'<br><small>'+b[1]+'</small></th>';}).join('')+'</tr></thead><tbody>';
+  var tot=[0,0,0,0];
+  cs.forEach(function(c){
+    var bn=[0,0,0,0]; list.forEach(function(x){if(x.sid===c.s.id){bn[band(x.t)]++;tot[band(x.t)]++;}});
+    h+='<tr><td>'+esc(c.s.name)+'</td><td class="num">'+c.n+'</td>'+bn.map(function(n){return '<td class="num">'+n+'</td>';}).join('')+'</tr>';
+  });
+  h+='<tr><th>All</th><th class="num">'+list.length+'</th>'+tot.map(function(n){return '<th class="num">'+n+'</th>';}).join('')+'</tr></tbody></table>';
+  if(list.length)h+='<h2>Patterns noticed</h2>'+ul(insights(r,list).P)+'<p class="foot" style="margin-top:2pt">Worked out automatically from the entries below; not a clinical assessment.</p>';
+  var b=buckets(r,list), names;
+  if(UI.period==='year'||UI.period==='quarter'){
+    names=b.vals.map(function(v,i){
+      if(UI.period==='year')return new Date(r.sd.getFullYear(),i,1).toLocaleDateString(LOC,{month:'long'});
+      return 'Week of '+fDate(new Date(r.sd.getFullYear(),r.sd.getMonth(),r.sd.getDate()+i*7),{day:'numeric',month:'short'});
+    });
+    h+='<h2>'+(UI.period==='year'?'By month':'By week')+'</h2><table><thead><tr><th>'+(UI.period==='year'?'Month':'Week')+'</th><th class="num">Entries</th></tr></thead><tbody>'+
+      names.map(function(n,i){return '<tr><td>'+esc(n)+'</td><td class="num">'+b.vals[i]+'</td></tr>';}).join('')+'</tbody></table>';
+  }
+  h+='<h2>Full log</h2>';
+  if(!list.length)h+='<p>No entries in this period.</p>';
+  else{
+    h+='<table><thead><tr><th>Date</th><th>Time</th><th>Symptom</th><th>Note</th></tr></thead><tbody>'+
+      list.map(function(x){return '<tr><td>'+esc(fDate(x.t))+'</td><td>'+fTime(x.t)+'</td><td>'+esc(sym(x.sid).name)+'</td><td>'+esc(x.note)+'</td></tr>';}).join('')+'</tbody></table>';
+  }
+  h+='<p class="foot">Self-recorded by the patient using the Symptom Log app. Times are when the button was pressed (or the time entered by the patient).</p>';
+  $('#report').innerHTML=h;
+  setTimeout(function(){window.print();},50);
+}
+
+/* ---------- Settings ---------- */
+function renderSettings(){
+  var a=active();
+  var h='<h1>Settings</h1><p class="sub">Change your buttons, back up your data, and install the app.</p>';
+  h+='<div class="card"><h2>Symptom buttons</h2>';
+  a.forEach(function(s,i){
+    h+='<div class="srow"><button class="swatch" data-act="color" data-id="'+esc(s.id)+'" style="background:'+esc(s.color)+'" aria-label="Change colour"></button>'+
+      '<input type="text" maxlength="24" value="'+esc(s.name)+'" data-rename="'+esc(s.id)+'" aria-label="Symptom name">'+
+      '<button class="icon" data-act="up" data-id="'+esc(s.id)+'"'+(i===0?' disabled':'')+' aria-label="Move up">▲</button>'+
+      '<button class="icon" data-act="down" data-id="'+esc(s.id)+'"'+(i===a.length-1?' disabled':'')+' aria-label="Move down">▼</button>'+
+      '<button class="icon danger" data-act="delsym" data-id="'+esc(s.id)+'" aria-label="Remove">✕</button></div>';
+  });
+  h+='<div class="srow"><input type="text" id="newsym" maxlength="24" placeholder="Add a symptom, e.g. Breathless"><button class="btn primary" data-act="addsym">Add</button></div>'+
+     '<p class="small muted" style="margin:8px 0 0">Tap the coloured circle to change colour. Removing a button keeps its past entries in your reviews.</p></div>';
+
+  h+='<div class="card"><h2>Your name</h2><input type="text" id="pname" maxlength="60" value="'+esc(S.profile.name)+'" placeholder="Shown on reports for your doctor (optional)"></div>';
+
+  h+='<div class="card"><h2>Add to your home screen</h2>'+
+     '<p style="margin:0 0 4px"><b>iPhone</b> (open this page in Safari)</p><ol><li>Tap the Share button (the square with an arrow pointing up).</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>.</li></ol>'+
+     '<p style="margin:10px 0 4px"><b>Android</b> (open this page in Chrome)</p><ol><li>Tap the three dots at the top right.</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b>.</li><li>Tap <b>Install</b>.</li></ol>'+
+     '<p class="small muted" style="margin:8px 0 0">'+(standalone()?'You are using the installed app.':'Once installed, it works without an internet connection.')+'</p></div>';
+
+  h+='<div class="card"><h2>Your data</h2><p class="small muted" style="margin:0 0 4px">Everything you log is stored only on this phone. It is not uploaded anywhere. Because of that, a backup is the only way to move it to a new phone or get it back if the app is removed.</p>'+
+     '<p class="small" style="margin:0">'+S.entries.length+' entries stored.</p>'+
+     '<button class="btn block" data-act="backup">Save a backup file</button>'+
+     '<button class="btn block" data-act="restore">Restore from a backup file</button>'+
+     '<input type="file" id="restorefile" accept=".json,application/json" class="hidden">'+
+     '<button class="btn block danger" data-act="wipe">Delete all entries</button></div>';
+  h+='<p class="small muted" style="text-align:center">Symptom Log is a diary to help conversations with your doctor. It does not give medical advice. If you feel very unwell, call 111, or 999 in an emergency.</p>';
+  $('#app').innerHTML=h;
+}
+function moveSym(id,dir){
+  var a=active(), i=a.findIndex(function(s){return s.id===id;}), j=i+dir;
+  if(i<0||j<0||j>=a.length)return;
+  var ia=S.symptoms.indexOf(a[i]), ib=S.symptoms.indexOf(a[j]);
+  S.symptoms[ia]=a[j]; S.symptoms[ib]=a[i]; save(); render();
+}
+function addSym(){
+  var inp=$('#newsym'), n=inp.value.trim();
+  if(!n){inp.focus();return;}
+  var dup=active().some(function(s){return s.name.toLowerCase()===n.toLowerCase();});
+  if(dup){alert('You already have a button called "'+n+'".');return;}
+  var old=S.symptoms.filter(function(s){return s.archived&&s.name.toLowerCase()===n.toLowerCase();})[0];
+  if(old){old.archived=false;}
+  else{
+    var usedC=active().map(function(s){return s.color;});
+    var c=COLORS.filter(function(x){return usedC.indexOf(x)<0;})[0]||COLORS[S.symptoms.length%COLORS.length];
+    S.symptoms.push({id:'s'+uid(),name:n,color:c});
+  }
+  save(); render();
+}
+function delSym(id){
+  var s=sym(id), has=S.entries.some(function(e){return e.sid===id;});
+  if(!confirm('Remove the "'+s.name+'" button?'+(has?' Its past entries will stay in your reviews.':'')))return;
+  if(has)s.archived=true; else S.symptoms=S.symptoms.filter(function(x){return x.id!==id;});
+  if(UI.filter===id&&!has)UI.filter='all';
+  save(); render();
+}
+function backup(){
+  var d=new Date();
+  deliver('symptom-log-backup-'+d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'.json',JSON.stringify(S,null,1),'application/json');
+}
+function restore(file){
+  var fr=new FileReader();
+  fr.onload=function(){
+    try{
+      var o=JSON.parse(fr.result);
+      if(!valid(o))throw 0;
+      var syms=o.symptoms.filter(function(s){return s&&typeof s.id==='string'&&typeof s.name==='string';}).map(function(s){
+        return {id:s.id,name:s.name.slice(0,24),color:/^#[0-9a-f]{6}$/i.test(s.color)?s.color:COLORS[0],archived:!!s.archived};});
+      var ents=o.entries.filter(function(e){return e&&typeof e.sid==='string'&&typeof e.t==='number'&&isFinite(e.t);}).map(function(e){
+        return {id:typeof e.id==='string'?e.id:uid(),sid:e.sid,t:e.t,note:typeof e.note==='string'?e.note.slice(0,500):''};});
+      if(!confirm('Replace everything on this phone with the backup ('+ents.length+' entries)?'))return;
+      S={v:1,symptoms:syms,entries:ents,profile:{name:(o.profile&&typeof o.profile.name==='string')?o.profile.name.slice(0,60):''},hideInstall:!!o.hideInstall};
+      save(); UI.filter='all'; render(); showToast('Backup restored.');
+    }catch(e){alert('That file does not look like a Symptom Log backup.');}
+  };
+  fr.readAsText(file);
+}
+
+/* ---------- Wiring ---------- */
+function render(){
+  var tabs=document.querySelectorAll('nav button');
+  for(var i=0;i<tabs.length;i++)tabs[i].classList.toggle('on',tabs[i].getAttribute('data-tab')===UI.tab);
+  if(UI.tab==='log')renderLog(); else if(UI.tab==='review')renderReview(); else renderSettings();
+}
+function go(tab){UI.tab=tab; UI.showAll=false; render(); window.scrollTo(0,0);}
+
+document.addEventListener('click',function(ev){
+  var nb=ev.target.closest('nav button'); if(nb){go(nb.getAttribute('data-tab'));return;}
+  if(ev.target.id==='sheet'){closeSheet();return;}
+  var el=ev.target.closest('[data-act]'); if(!el)return;
+  var act=el.getAttribute('data-act'), id=el.getAttribute('data-id');
+  switch(act){
+    case 'log': logSymptom(id); break;
+    case 'undo': removeEntry(id); hideToast(); render(); break;
+    case 'edit': openEditor(id); break;
+    case 'new': openEditor(null); break;
+    case 'saveentry': saveEntry(id); break;
+    case 'delentry': if(confirm('Delete this entry?')){removeEntry(id); closeSheet(); render();} break;
+    case 'close': closeSheet(); break;
+    case 'tab': go(el.getAttribute('data-tab')); break;
+    case 'hideinstall': S.hideInstall=true; save(); render(); break;
+    case 'period': UI.period=el.getAttribute('data-p'); UI.offset=0; UI.showAll=false; render(); break;
+    case 'prev': UI.offset--; UI.showAll=false; render(); break;
+    case 'next': if(UI.offset<0){UI.offset++; UI.showAll=false; render();} break;
+    case 'filter': UI.filter=id; UI.showAll=false; render(); break;
+    case 'showall': UI.showAll=true; render(); break;
+    case 'print': printReport(); break;
+    case 'sharetext': shareText(); break;
+    case 'csv': exportCsv(); break;
+    case 'color': var s=sym(id); s.color=COLORS[(COLORS.indexOf(s.color)+1)%COLORS.length]; save(); render(); break;
+    case 'up': moveSym(id,-1); break;
+    case 'down': moveSym(id,1); break;
+    case 'delsym': delSym(id); break;
+    case 'addsym': addSym(); break;
+    case 'backup': backup(); break;
+    case 'restore': $('#restorefile').click(); break;
+    case 'wipe':
+      if(confirm('Delete ALL '+S.entries.length+' entries from this phone? This cannot be undone.')&&confirm('Are you sure? Consider saving a backup first.')){
+        S.entries=[]; S.symptoms=S.symptoms.filter(function(x){return !x.archived;}); save(); render(); showToast('All entries deleted.');
+      } break;
+  }
+});
+document.addEventListener('change',function(ev){
+  var t=ev.target;
+  if(t.hasAttribute&&t.hasAttribute('data-rename')){
+    var s=sym(t.getAttribute('data-rename')), n=t.value.trim();
+    if(n){s.name=n; save();} else t.value=s.name;
+  }else if(t.id==='pname'){S.profile.name=t.value.trim(); save();}
+  else if(t.id==='restorefile'&&t.files&&t.files[0]){restore(t.files[0]); t.value='';}
+});
+document.addEventListener('keydown',function(ev){
+  if(ev.key==='Enter'&&ev.target.id==='newsym'){ev.preventDefault();addSym();}
+  if(ev.key==='Escape')closeSheet();
+});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&UI.tab==='log'&&$('#sheet').classList.contains('hidden'))render();});
+
+render();
+if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(function(){});}
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){
+  window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
+}
+})();
+</script>
+</body>
+</html>
