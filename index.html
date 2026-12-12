@@ -41,15 +41,15 @@ h2{font-size:18px;margin:0 0 10px}
 .hidden{display:none !important}
 
 /* Log screen */
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px}
 .sym{
-  border:0;border-radius:18px;color:#fff;min-height:104px;padding:12px;text-align:left;
+  border:0;border-radius:14px;color:#fff;min-height:68px;padding:9px 12px;text-align:left;
   display:flex;flex-direction:column;justify-content:space-between;
   box-shadow:0 2px 6px rgba(0,0,0,.18);transition:transform .08s;
 }
 .sym:active{transform:scale(.96)}
-.sym .n{font-size:22px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
-.sym .m{font-size:13.5px;opacity:.92}
+.sym .n{font-size:18px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.sym .m{font-size:12.5px;opacity:.92}
 .sym.flash{animation:flash .5s}
 @keyframes flash{0%{filter:brightness(1.6)}100%{filter:none}}
 .row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
@@ -161,13 +161,13 @@ li{margin:4px 0}
 (function(){
 'use strict';
 var KEY='symptomlog.v1';
-var COLORS=['#0f766e','#b45309','#7c3aed','#be123c','#1d4ed8','#15803d','#a21caf','#475569','#c2410c','#0369a1'];
+var COLORS=['#0f766e','#b45309','#7c3aed','#be123c','#1d4ed8','#15803d','#a21caf','#475569','#c2410c','#0369a1','#854d0e','#db2777'];
 var DAY=864e5;
 var BANDS=[['Morning','06:00–12:00'],['Afternoon','12:00–18:00'],['Evening','18:00–24:00'],['Night','00:00–06:00']];
 var LOC='en-GB';
 
 function defaults(){
-  return {v:1,
+  return {v:2,
     symptoms:['Tired','Nauseous','Faint','Dizzy','Headache','Vomited','Low Mood','Overwhelmed','Hot','Cold'].map(function(n,i){return {id:'s'+(i+1),name:n,color:COLORS[i]};}),
     entries:[], profile:{name:''}, hideInstall:false};
 }
@@ -177,6 +177,17 @@ function load(){
   return defaults();
 }
 var S=load();
+/* one-time tidy for data saved by the first version: give every button its own colour */
+if(!(S.v>=2)){
+  var seenC={};
+  S.symptoms.forEach(function(s){
+    if(s.name==='Vomitted')s.name='Vomited';
+    if(s.archived)return;
+    if(seenC[s.color]){var free=COLORS.filter(function(c){return !seenC[c];})[0]; if(free)s.color=free;}
+    seenC[s.color]=1;
+  });
+  S.v=2; try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+}
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify(S));}
   catch(e){alert('Could not save on this device. Storage may be full or blocked (for example in private browsing).');}
@@ -623,7 +634,7 @@ function restore(file){
       var ents=o.entries.filter(function(e){return e&&typeof e.sid==='string'&&typeof e.t==='number'&&isFinite(e.t);}).map(function(e){
         return {id:typeof e.id==='string'?e.id:uid(),sid:e.sid,t:e.t,note:typeof e.note==='string'?e.note.slice(0,500):''};});
       if(!confirm('Replace everything on this phone with the backup ('+ents.length+' entries)?'))return;
-      S={v:1,symptoms:syms,entries:ents,profile:{name:(o.profile&&typeof o.profile.name==='string')?o.profile.name.slice(0,60):''},hideInstall:!!o.hideInstall};
+      S={v:2,symptoms:syms,entries:ents,profile:{name:(o.profile&&typeof o.profile.name==='string')?o.profile.name.slice(0,60):''},hideInstall:!!o.hideInstall};
       save(); UI.filter='all'; render(); showToast('Backup restored.');
     }catch(e){alert('That file does not look like a Symptom Log backup.');}
   };
@@ -661,7 +672,9 @@ document.addEventListener('click',function(ev){
     case 'print': printReport(); break;
     case 'sharetext': shareText(); break;
     case 'csv': exportCsv(); break;
-    case 'color': var s=sym(id); s.color=COLORS[(COLORS.indexOf(s.color)+1)%COLORS.length]; save(); render(); break;
+    case 'color': var s=sym(id), taken=active().filter(function(x){return x.id!==id;}).map(function(x){return x.color;}), k=COLORS.indexOf(s.color), n;
+      for(n=1;n<=COLORS.length;n++){var c=COLORS[(k+n)%COLORS.length]; if(taken.indexOf(c)<0||n===COLORS.length){s.color=c;break;}}
+      save(); render(); break;
     case 'up': moveSym(id,-1); break;
     case 'down': moveSym(id,1); break;
     case 'delsym': delSym(id); break;
